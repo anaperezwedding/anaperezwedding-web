@@ -563,7 +563,7 @@ dialog .close{position:absolute;top:10px;right:10px;width:48px;height:48px;borde
         <button class="btn" type="button" id="send-whatsapp">Enviar por WhatsApp</button>
       </div>
       <p class="form-msg" id="form-msg" role="status" aria-live="polite"></p>
-      <p class="small">Al pulsar «Enviar por correo» se abrirá tu aplicación de correo con la solicitud ya redactada, lista para enviar a anapf2004@icloud.com.</p>
+      <p class="small">Al pulsar «Enviar por correo» tu solicitud se enviará directamente a anapf2004@icloud.com, sin que tengas que abrir tu aplicación de correo.</p>
       <p class="small">Una vez aceptada la propuesta personalizada, la fecha se reserva con la señal. Al confirmar tu reserva aceptas las <a href="#condiciones">condiciones de reserva</a>, entre ellas que la señal se pierde si se cancela la boda.</p>
     </form>
   </div>
@@ -743,10 +743,41 @@ dialog .close{position:absolute;top:10px;right:10px;width:48px;height:48px;borde
     e.preventDefault();
     var d=collect(), err=validate(d);
     if(err){ msg.textContent=err; return; }
-    msg.textContent='Abriendo tu correo con la solicitud preparada…';
-    window.location.href='mailto:anapf2004@icloud.com'
-      +'?subject='+encodeURIComponent('Solicitud de presupuesto — '+d.servicio+' ('+d.fecha+')')
-      +'&body='+encodeURIComponent(bodyText(d));
+    var btn=form.querySelector('button[type="submit"]');
+    btn.disabled=true;
+    var btnText=btn.textContent;
+    btn.textContent='Enviando…';
+    msg.textContent='Enviando tu solicitud…';
+    fetch('https://formsubmit.co/ajax/anapf2004@icloud.com',{
+      method:'POST',
+      headers:{'Content-Type':'application/json','Accept':'application/json'},
+      body:JSON.stringify({
+        nombre:d.nombre,
+        telefono:d.telefono,
+        email:d.email,
+        fecha:d.fecha,
+        lugar:d.lugar,
+        servicio:d.servicio,
+        personas:d.personas,
+        mensaje:d.mensaje,
+        _subject:'Nueva solicitud de presupuesto - Anaperezwedding',
+        _template:'table'
+      })
+    }).then(function(res){
+      return res.json().catch(function(){ return {}; }).then(function(data){
+        if(!res.ok || data.success===false || data.success==='false')
+          throw new Error('No se pudo enviar');
+        msg.textContent='¡Gracias, '+d.nombre.split(' ')[0]+'! Tu solicitud se ha enviado correctamente a Ana. Te responderá muy pronto con tu presupuesto personalizado.';
+        form.reset();
+      });
+    }).catch(function(){
+      msg.innerHTML='No se ha podido enviar tu solicitud por correo. '
+        +'<a href="https://wa.me/34656570306?text='+encodeURIComponent(bodyText(d))+'" target="_blank" rel="noopener">Envíamela por WhatsApp</a>'
+        +' y te responderé enseguida.';
+    }).then(function(){
+      btn.disabled=false;
+      btn.textContent=btnText;
+    });
   });
   document.getElementById('send-whatsapp').addEventListener('click',function(){
     var d=collect(), err=validate(d);
